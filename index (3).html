@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chemistry Seesaw</title>
+<meta name="description" content="Balance chemical equations on a mass seesaw. 100 reactions from simple synthesis to redox titrations.">
+<style>
+:root{
+  --paper:#f5f2ea; --card:#fffdf8; --ink:#1d1c1a; --muted:#6d685e; --rule:#ddd6c6; --rule2:#c9c1ae;
+  --L:#2d5b88; --R:#a4452c; --ok:#2e7a4c; --warn:#a6720f; --bad:#b0261c; --hl:#f3e7c4;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--sans);color:var(--ink);background:var(--paper);line-height:1.4}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:980px;margin:0 auto;padding:22px 16px 40px}
+
+/* header */
+.top{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.brand{display:flex;align-items:center;gap:12px;flex:1;min-width:240px}
+.logo{width:40px;height:40px;flex:none}
+h1{margin:0;font-family:var(--serif);font-weight:700;font-size:clamp(24px,3.4vw,32px);letter-spacing:-.01em;line-height:1}
+.tag{color:var(--muted);font-size:13.5px;margin-top:4px}
+.hud{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--rule2);border-radius:6px;background:var(--card);font-size:13px;white-space:nowrap}
+.pill b{font-family:var(--mono);font-size:13px}
+.progress{width:100px;height:5px;background:var(--rule);border-radius:3px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--ink);transition:width .5s}
+.iconbtn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;background:var(--card);border:1px solid var(--rule2);font-size:13px}
+.iconbtn:hover{border-color:var(--ink)}
+.iconbtn[aria-pressed="false"]{color:var(--muted)}
+.iconbtn svg{width:15px;height:15px}
+
+/* card */
+.card{background:var(--card);border:1px solid var(--rule2);border-radius:10px;padding:18px clamp(14px,3vw,26px) 22px}
+.meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{font-size:12px;padding:3px 8px;border-radius:4px;border:1px solid var(--rule2);color:var(--muted);font-weight:600}
+.chip.lvl{color:var(--ink);font-family:var(--mono);font-weight:600}
+.chip.tier-0,.chip.tier-1,.chip.tier-2,.chip.tier-3{color:var(--ink)}
+.meta .stars{margin-left:auto}
+.stars{display:inline-flex;gap:1px;font-size:16px;color:var(--rule2)}
+.stars .on{color:var(--warn)}
+
+/* equation */
+.eq{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 8px;padding:16px 8px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);min-height:104px}
+.op{font-size:26px;color:var(--muted);padding:0 2px}
+.arrow{font-size:30px;padding:0 8px}
+.term{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;border:1px solid transparent}
+.term.locked{border-color:var(--warn);background:var(--hl)}
+.stepper{display:flex;flex-direction:column;align-items:center;border:1px solid var(--rule2);border-radius:6px;overflow:hidden;background:var(--card)}
+.stepper button{width:40px;height:20px;border:none;background:#f0ece2;display:grid;place-items:center;padding:0;color:var(--muted)}
+.stepper button:hover:not(:disabled){background:var(--ink);color:var(--card)}
+.stepper button:disabled{opacity:.35;cursor:default}
+.stepper svg{width:12px;height:12px}
+.coef{width:40px;height:36px;border:none;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);outline:none;text-align:center;font:700 21px var(--mono);color:var(--ink);background:var(--card);-moz-appearance:textfield}
+.coef:focus{background:var(--hl)}
+.coef.bad{color:var(--bad);background:#f8e1dd}
+.coef.bump{animation:bump .18s}
+@keyframes bump{50%{transform:scale(1.12)}}
+.formula{font-family:var(--serif);font-size:clamp(22px,2.8vw,30px);white-space:nowrap}
+.formula sub{font-size:.62em;vertical-align:-.28em;line-height:0}
+
+/* status */
+.status{display:flex;align-items:baseline;justify-content:center;gap:10px;margin:14px 0 2px;font-weight:600;font-size:15px;text-align:center;flex-wrap:wrap}
+.status .dot{width:9px;height:9px;border-radius:50%;background:currentColor;flex:none;align-self:center}
+.status.unbalanced{color:var(--bad)} .status.close{color:var(--warn)} .status.balanced{color:var(--ok)}
+.status small{font-weight:500;color:var(--muted);font-family:var(--mono);font-size:12.5px}
+
+/* stage */
+.stage{margin:0 -6px}
+.stage svg{display:block;width:100%;height:auto;overflow:visible}
+.panlabel{font:600 11px var(--sans);letter-spacing:.14em;fill:var(--muted)}
+.panmass{font:700 17px var(--mono)}
+
+/* ledger */
+.ledger{margin-top:16px;display:grid;gap:0;border-top:1px solid var(--rule)}
+.lhead,.lrow{display:grid;grid-template-columns:56px 1fr 70px 1fr 28px;align-items:center;gap:10px;padding:7px 8px}
+.lhead{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--rule)}
+.lhead span:nth-child(2){text-align:right;color:var(--L)}
+.lhead span:nth-child(4){color:var(--R)}
+.lrow{border-bottom:1px solid var(--rule)}
+.lrow.ok{background:#eef5ef}
+.el{display:flex;align-items:center;gap:7px;font-weight:700;font-family:var(--serif);font-size:17px}
+.el i{width:13px;height:13px;border-radius:50%;border:1px solid rgba(0,0,0,.35)}
+.bar{height:10px;background:#eee9dd;position:relative;border-radius:2px}
+.bar i{position:absolute;top:0;bottom:0;border-radius:2px;transition:width .35s}
+.bar.l i{right:0;background:var(--L)} .bar.r i{left:0;background:var(--R)}
+.counts{text-align:center;font:700 14px var(--mono);white-space:nowrap}
+.counts .c1{color:var(--L)} .counts .c2{color:var(--R)} .counts .eqs{color:var(--muted);padding:0 3px}
+.mark{text-align:center;font-weight:700}
+.lrow.ok .mark{color:var(--ok)} .lrow:not(.ok) .mark{color:var(--bad)}
+
+/* actions */
+.actions{display:flex;justify-content:center;gap:8px;margin-top:18px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:6px;border:1px solid var(--rule2);background:var(--card);font-weight:600;font-size:14px}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn svg{width:15px;height:15px}
+.btn.primary{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.btn.primary:hover{background:#000}
+.btn.primary.ready{background:var(--ok);border-color:var(--ok)}
+
+/* fact */
+.fact{margin-top:18px;padding:12px 16px;border-left:3px solid var(--ok);background:#f1f6f1;display:none;gap:12px;align-items:flex-start}
+.fact.show{display:flex}
+.fact .ico{display:none}
+.fact h3{margin:0 0 4px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ok)}
+.fact p{margin:0;line-height:1.55;font-size:15px;font-family:var(--serif)}
+.fact .sol{font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:6px}
+
+
+/* dialog */
+dialog{border:1px solid var(--rule2);border-radius:10px;background:var(--card);color:var(--ink);padding:0;width:min(700px,94vw);max-height:86vh}
+dialog::backdrop{background:rgba(29,28,26,.45)}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--card);z-index:1}
+.dhead h2{margin:0;font-family:var(--serif);font-size:20px}
+.dbody{padding:4px 18px 18px;overflow:auto;max-height:calc(86vh - 60px)}
+.tierh{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.lv{aspect-ratio:1;border-radius:6px;border:1px solid var(--rule2);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.lv:hover{border-color:var(--ink)}
+.lv b{font:700 17px var(--mono)}
+.lv .stars{font-size:10px}
+.lv.done{background:#eef5ef;border-color:#b9d4c0}
+.lv.cur{outline:2px solid var(--ink);outline-offset:-2px}
+
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50;width:100vw;height:100vh}
+.toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-220%);opacity:0;z-index:60;padding:10px 16px;border-radius:6px;background:var(--ink);color:var(--card);font-weight:600;font-size:14px;transition:transform .3s,opacity .3s}
+.toast.show{transform:translate(-50%,0);opacity:1}
+
+@media (max-width:640px){
+  .lhead,.lrow{grid-template-columns:40px 1fr 58px 1fr 20px;gap:6px;padding:6px 4px}
+  .lhead{font-size:9px;letter-spacing:.04em}
+  .stepper button,.coef{width:34px}
+  .progress{width:60px}
+  .stage{margin:0 -14px}
+  .status .dot{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- one-screen layout ---------- */
+html,body{height:100%}
+body{overflow:hidden}
+.wrap{height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:1200px;padding:10px 14px 12px}
+.top{margin-bottom:10px;padding-bottom:8px;align-items:center;flex:none}
+h1 .by{font:500 13px var(--sans);color:var(--muted);letter-spacing:0;margin-left:6px}
+.card{flex:1;min-height:0;display:grid;gap:8px 20px;padding:12px 18px 14px;
+  grid-template-columns:minmax(0,1fr) minmax(280px,340px);
+  grid-template-rows:auto auto auto minmax(0,1fr) auto;
+  grid-template-areas:"meta meta" "eq eq" "status status" "stage side" "actions actions"}
+.meta{grid-area:meta;margin:0}
+.eq{grid-area:eq;min-height:0;padding:8px;gap:6px 4px}
+.term{padding:2px 4px}
+.formula{font-size:clamp(20px,2.1vw,28px)}
+.status{grid-area:status;margin:0}
+.stage{grid-area:stage;min-height:0;margin:0;position:relative}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.side{grid-area:side;min-height:0;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.ledger{margin:0}
+.lhead,.lrow{grid-template-columns:40px 1fr 58px 1fr 16px;gap:8px;padding:5px 4px}
+.fact{margin:0;padding:10px 12px}
+.fact p{font-size:14px;line-height:1.45}
+.actions{grid-area:actions;margin:0}
+
+@media (max-height:720px){
+  .formula{font-size:24px}
+  .stepper button{height:17px} .coef{height:30px;font-size:19px}
+  .eq{padding:4px}
+  .lrow{padding:3px 4px}
+  .btn{padding:7px 14px}
+}
+@media (max-width:820px){
+  .wrap{padding:8px 10px 10px}
+  .top{gap:8px;margin-bottom:8px;padding-bottom:6px}
+  .brand{min-width:0}
+  h1{font-size:20px} h1 .by{display:none}
+  .logo{width:28px;height:28px}
+  .lbl,.progress{display:none}
+  .card{grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 10px 12px;
+    grid-template-areas:"meta" "eq" "status" "stage" "side" "actions"}
+  .side{display:contents}
+  .ledger{grid-area:side}
+  .fact{grid-area:side}
+  .card.solved .ledger{display:none}
+  .fact p{font-size:13px}
+  .chip{font-size:11px;padding:2px 6px}
+  .eq{gap:4px 6px;padding:4px 2px}
+  .term{padding:2px;gap:4px}
+  .formula{font-size:19px}
+  .op{font-size:20px} .arrow{font-size:22px;padding:0 2px}
+  .stepper button{width:32px;height:15px} .coef{width:32px;height:26px;font-size:17px}
+  .status{font-size:14px}
+  .lhead{padding:3px 4px}
+  .lrow{padding:2px 4px}
+  .el{font-size:15px}
+  .bar{height:8px}
+  .counts{font-size:13px}
+  .btn{padding:7px 12px;font-size:13px}
+  /* compact stepper: number with arrows beside it */
+  .stepper{display:grid;grid-template-columns:auto 20px;grid-template-rows:1fr 1fr}
+  .stepper .inc{grid-column:2;grid-row:1}
+  .stepper .dec{grid-column:2;grid-row:2}
+  .stepper .coef{grid-column:1;grid-row:1/3;border:none;border-right:1px solid var(--rule);height:32px;width:30px}
+  .stepper button{width:20px;height:16px;border-radius:0!important}
+  .stepper svg{width:10px;height:10px}
+  /* ledger as chips */
+  .ledger{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;border:none}
+  .lhead,.bar{display:none}
+  .lrow{display:flex;align-items:center;gap:4px;padding:2px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--card)}
+  .lrow.ok{border-color:#b9d4c0}
+  .el{font-size:14px;gap:4px} .el i{width:10px;height:10px}
+}
+@media (max-width:820px) and (max-height:620px){
+  #tierChip{display:none}
+  .fact .sol{display:none}
+  .fact{padding:6px 10px}
+  .fact p{font-size:12.5px;line-height:1.35}
+  .formula{font-size:16px}
+  .op,.arrow{font-size:17px}
+  .eq{gap:2px 4px}
+  .term{gap:2px}
+  .top{margin-bottom:4px;padding-bottom:4px}
+  .card{gap:4px}
+}
+
+/* compact 10x10 level grid, no scrolling */
+dialog{width:min(640px,96vw);max-height:96dvh}
+.dhead{padding:10px 14px}
+.dbody{padding:8px 14px 14px;overflow:visible;max-height:none}
+.tierkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-bottom:8px}
+.tierkey span::before{content:"";display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle;background:currentColor}
+.t0{--tc:#2e7a4c} .t1{--tc:#2d5b88} .t2{--tc:#a6720f} .t3{--tc:#a4452c}
+.tierkey span{color:var(--tc)}
+.grid{grid-template-columns:repeat(10,1fr);gap:4px}
+.lv{aspect-ratio:auto;height:clamp(30px,6.4dvh,50px);border-bottom:3px solid var(--tc);border-radius:4px;gap:0}
+.lv b{font-size:clamp(12px,1.6vw,15px)}
+.lv .stars{font-size:9px;line-height:1}
+@media (max-width:820px),(max-height:620px){.lv .stars{display:none}}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div class="toast" id="toast"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="#1d1c1a" stroke-width="2" stroke-linecap="round">
+        <path d="M20 6v28M12 34h16M6 11h28"/><path d="M6 11 2 22h8zM34 11l-4 11h8z"/><circle cx="20" cy="6" r="2" fill="#1d1c1a"/></svg>
+      <h1>Chemistry Seesaw <span class="by">by Rajat</span></h1>
+    </div>
+    <div class="hud">
+      <div class="pill" title="Reactions solved"><b id="solvedCount">0/100</b><div class="progress"><i id="progressBar"></i></div></div>
+      <div class="pill" title="Stars earned"><span style="color:var(--gold)">★</span><b id="starCount">0</b></div>
+      <button class="iconbtn" id="levelsBtn" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Levels</span></button>
+      <button class="iconbtn" id="soundBtn" aria-pressed="true" title="Toggle sound (M)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="soundIco"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="lbl" id="soundLbl">Sound</span></button>
+    </div>
+  </header>
+
+  <main class="card">
+    <div class="meta">
+      <span class="chip lvl" id="lvlChip">Level 1 / 100</span>
+      <span class="chip" id="tierChip">Novice</span>
+      <span class="chip" id="typeChip">Synthesis</span>
+      <span class="stars" id="lvlStars" aria-label="stars for this level"><span>★</span><span>★</span><span>★</span></span>
+    </div>
+
+    <div class="eq" id="eq" aria-label="Equation coefficients"></div>
+
+    <div class="status unbalanced" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Unbalanced</span></div>
+
+    <div class="stage">
+      <svg id="scene" viewBox="20 44 760 320" role="img" aria-label="Mass seesaw: reactants on the left, products on the right">
+        <defs></defs>
+        <!-- floor -->
+        <line x1="90" y1="356" x2="710" y2="356" stroke="#c9c1ae" stroke-width="2"/>
+        <!-- gauge -->
+        <g id="gauge">
+          <path d="M340,74 A66,66 0 0 1 460,74" fill="none" stroke="#e6e0d2" stroke-width="8" stroke-linecap="butt"/>
+          <path d="M392,57 A66,66 0 0 1 408,57" fill="none" stroke="#2e7a4c" stroke-width="8"/>
+          <g id="ticks"></g>
+          <line id="needle" x1="400" y1="122" x2="400" y2="62" stroke="#1d1c1a" stroke-width="2.5" stroke-linecap="round"/>
+        </g>
+        <!-- fulcrum -->
+        <path d="M400,118 L346,348 L454,348 Z" fill="#4a463f"/>
+        <rect x="320" y="344" width="160" height="12" rx="2" fill="#2b2925"/>
+        <!-- beam -->
+        <g id="beam">
+          <rect x="112" y="114" width="576" height="12" rx="2" fill="#2b2925"/>
+          <circle cx="120" cy="120" r="4" fill="#f5f2ea"/><circle cx="680" cy="120" r="4" fill="#f5f2ea"/>
+        </g>
+        <circle cx="400" cy="120" r="9" fill="#f5f2ea" stroke="#2b2925" stroke-width="3"/>
+        <!-- pans -->
+        <g id="panL">
+          <line x1="0" y1="0" x2="-78" y2="96" stroke="#8a8475" stroke-width="1.5"/>
+          <line x1="0" y1="0" x2="78" y2="96" stroke="#8a8475" stroke-width="1.5"/>
+          <g class="atoms"></g>
+          <path d="M-90,95 L90,95 Q84,122 0,124 Q-84,122 -90,95 Z" fill="#dfe8f1" stroke="#2d5b88" stroke-width="2"/>
+          <text class="panmass" x="0" y="150" text-anchor="middle" fill="#2d5b88">0 g</text>
+          <text class="panlabel" x="0" y="168" text-anchor="middle">REACTANTS</text>
+        </g>
+        <g id="panR">
+          <line x1="0" y1="0" x2="-78" y2="96" stroke="#8a8475" stroke-width="1.5"/>
+          <line x1="0" y1="0" x2="78" y2="96" stroke="#8a8475" stroke-width="1.5"/>
+          <g class="atoms"></g>
+          <path d="M-90,95 L90,95 Q84,122 0,124 Q-84,122 -90,95 Z" fill="#f3e2db" stroke="#a4452c" stroke-width="2"/>
+          <text class="panmass" x="0" y="150" text-anchor="middle" fill="#a4452c">0 g</text>
+          <text class="panlabel" x="0" y="168" text-anchor="middle">PRODUCTS</text>
+        </g>
+      </svg>
+    </div>
+
+
+    <div class="actions">
+      <button class="btn" id="prevBtn" title="Previous level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg>Prev</button>
+      <button class="btn" id="resetBtn" title="Reset coefficients (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset</button>
+      <button class="btn hint" id="hintBtn" title="Reveal one coefficient (H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>Hint</button>
+      <button class="btn primary" id="nextBtn" title="Next level (Enter)">Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+
+    <aside class="side">
+      <div class="ledger" id="ledger"></div>
+      <div class="fact" id="fact"><div><p id="factText"></p></div></div>
+    </aside>
+  </main>
+
+</div>
+
+<dialog id="levels" aria-labelledby="levelsTitle">
+  <div class="dhead"><h2 id="levelsTitle">Choose a reaction</h2><button class="iconbtn" id="closeLevels" aria-label="Close">✕</button></div>
+  <div class="dbody" id="levelGrid"></div>
+</dialog>
+
+<script>
+"use strict";
+/* =========================================================
+   DATA — standard atomic weights (IUPAC, abridged) & Jmol CPK colours
+   ========================================================= */
+const MASS = { H:1.008, C:12.011, N:14.007, O:15.999, Na:22.990, Mg:24.305, Al:26.982, P:30.974,
+  S:32.06, Cl:35.45, K:39.098, Ca:40.078, Cr:51.996, Mn:54.938, Fe:55.845, Cu:63.546, Zn:65.38,
+  Ag:107.868, I:126.904, Ba:137.327, Pb:207.2, Li:6.94, Si:28.085, Ti:47.867, Br:79.904, Hg:200.59 };
+const CPK = { Li:"#CC80FF", Si:"#F0C8A0", Ti:"#BFC2C7", Br:"#A62929", Hg:"#B8B8D0", H:"#FFFFFF", C:"#909090", N:"#3050F8", O:"#FF0D0D", Na:"#AB5CF2", Mg:"#8AFF00", Al:"#BFA6A6",
+  P:"#FF8000", S:"#FFFF30", Cl:"#1FF01F", K:"#8F40D4", Ca:"#3DFF00", Cr:"#8A99C7", Mn:"#9C7AC7",
+  Fe:"#E06633", Cu:"#C88033", Zn:"#7D80B0", Ag:"#C0C0C0", I:"#940094", Ba:"#00C900", Pb:"#575961" };
+
+/* [reactants, products, type, fact]  — every equation is solved & verified at runtime */
+const RAW = [
+ [["H2","O2"],["H2O"],"Synthesis","Hydrogen burns in oxygen with an almost invisible flame. The same reaction runs, controlled, inside hydrogen fuel cells."],
+ [["N2","H2"],["NH3"],"Synthesis","The Haber–Bosch process runs this at about 450 °C and 200 atm over an iron catalyst. Fertiliser made from its ammonia supports roughly half of the world's food production."],
+ [["Na","Cl2"],["NaCl"],"Synthesis · Redox","A soft, explosive metal and a toxic green gas combine to make ordinary table salt."],
+ [["Mg","O2"],["MgO"],"Synthesis · Combustion","Magnesium burns with a dazzling white light. That is why it was used in flares and early camera flash powder."],
+ [["H2O"],["H2","O2"],"Decomposition","In electrolysis the gas volumes come out 2 : 1 (H₂ : O₂). That is exactly the mole ratio of the balanced equation, as Avogadro's law predicts."],
+ [["Fe","Cl2"],["FeCl3"],"Synthesis · Redox","Iron wool burns in chlorine to give iron(III) chloride, not FeCl₂. Chlorine is a strong enough oxidiser to take iron all the way to +3."],
+ [["C","O2"],["CO"],"Incomplete combustion","With too little oxygen, carbon burns to carbon monoxide. CO binds to haemoglobin over 200 times more strongly than O₂, which is why blocked chimneys and charcoal heaters in closed rooms kill."],
+ [["K","Cl2"],["KCl"],"Synthesis · Redox","Potassium chloride, sold as 'potash' fertiliser, is also used as a low-sodium salt substitute."],
+ [["Al","O2"],["Al2O3"],"Synthesis · Redox","Aluminium is very reactive, yet it barely corrodes. A few-nanometre Al₂O₃ layer forms instantly in air and seals the metal underneath."],
+ [["Na","H2O"],["NaOH","H2"],"Single displacement","Sodium skates across water, releasing hydrogen gas and leaving a strongly alkaline NaOH solution behind."],
+ [["CH4","O2"],["CO2","H2O"],"Combustion","Methane is the main component of natural gas and of biogas from cattle-dung digesters."],
+ [["Fe","O2"],["Fe2O3"],"Synthesis · Redox","Real rust is hydrated iron(III) oxide, Fe₂O₃·xH₂O. Iron does not rust in perfectly dry air at room temperature."],
+ [["HCl","Ca(OH)2"],["CaCl2","H2O"],"Neutralisation","Every strong acid–strong base neutralisation is really H⁺ + OH⁻ → H₂O. The other ions are spectators."],
+ [["Zn","HCl"],["ZnCl2","H2"],"Single displacement","A standard lab preparation of hydrogen. Hold a lit splint at the tube mouth and you hear the 'squeaky pop'."],
+ [["Cu","S"],["Cu2S"],"Synthesis","Heated copper and sulfur give copper(I) sulfide, Cu₂S, found in nature as the ore chalcocite."],
+ [["AgNO3","CaCl2"],["AgCl","Ca(NO3)2"],"Double displacement","A white silver chloride precipitate is the classic test for chloride ions."],
+ [["H2SO4","NaOH"],["Na2SO4","H2O"],"Neutralisation","Sulfuric acid is diprotic: each molecule can donate two H⁺ ions, so it needs two NaOH."],
+ [["FeS2","O2"],["Fe2O3","SO2"],"Redox · Roasting","Roasting pyrite ('fool's gold') releases SO₂, which can then be turned into sulfuric acid."],
+ [["C2H5OH","O2"],["CO2","H2O"],"Combustion","Ethanol burns with a clean blue flame and is blended into petrol as a biofuel."],
+ [["Pb(NO3)2","KI"],["PbI2","KNO3"],"Double displacement","The 'golden rain' demonstration: bright yellow lead(II) iodide precipitates the instant the solutions meet."],
+ [["C3H8","O2"],["CO2","H2O"],"Combustion","Propane is, together with butane, the fuel in LPG cooking-gas cylinders."],
+ [["Al","H2SO4"],["Al2(SO4)3","H2"],"Single displacement","Aluminium often reacts slowly with dilute acid at first, until the protective oxide layer is broken through."],
+ [["Na2CO3","HCl"],["NaCl","H2O","CO2"],"Acid–carbonate","Carbonates fizz in acid. The CO₂ given off turns limewater milky."],
+ [["Fe2O3","CO"],["Fe","CO2"],"Redox","This is the key reduction step in a blast furnace: carbon monoxide strips oxygen from iron ore."],
+ [["C4H10","O2"],["CO2","H2O"],"Combustion","Butane fuels disposable lighters. In LPG it is mixed with propane."],
+ [["KClO3"],["KCl","O2"],"Decomposition","Heating potassium chlorate releases oxygen. MnO₂ catalyses it, so it works at a much lower temperature."],
+ [["NH3","O2"],["NO","H2O"],"Redox · Catalytic","Step one of the Ostwald process for nitric acid, over platinum–rhodium gauze at about 900 °C."],
+ [["CuSO4","NaOH"],["Cu(OH)2","Na2SO4"],"Double displacement","A pale-blue copper(II) hydroxide precipitate confirms Cu²⁺ ions in solution."],
+ [["HNO3","Ca(OH)2"],["Ca(NO3)2","H2O"],"Neutralisation","Calcium nitrate is a fertiliser that supplies both calcium and nitrogen."],
+ [["Mg(OH)2","HCl"],["MgCl2","H2O"],"Neutralisation","This is how 'milk of magnesia' antacid neutralises excess stomach acid."],
+ [["C6H12O6","O2"],["CO2","H2O"],"Combustion · Respiration","Aerobic respiration: your cells get about 2,800 kJ from each mole of glucose, step by controlled step."],
+ [["Al(OH)3","H2SO4"],["Al2(SO4)3","H2O"],"Neutralisation","Aluminium sulfate (alum) clears drinking water by clumping suspended particles so they settle out."],
+ [["Fe3O4","H2"],["Fe","H2O"],"Redox","Reducing iron ore with hydrogen instead of coke is the basis of 'green steel'. The by-product is water, not CO₂."],
+ [["C5H12","O2"],["CO2","H2O"],"Combustion","Pentane is the blowing agent that puffs up expanded polystyrene foam."],
+ [["KMnO4","HCl"],["MnCl2","KCl","H2O","Cl2"],"Redox","A lab source of chlorine gas. Manganese drops from the +7 to the +2 oxidation state."],
+ [["Na2S2O3","I2"],["NaI","Na2S4O6"],"Redox · Titration","This is the core of iodometric titration. Starch indicator goes from blue-black to colourless at the end point."],
+ [["CO2","H2O"],["C6H12O6","O2"],"Photosynthesis","Photosynthesis is respiration in reverse, driven by light energy captured by chlorophyll."],
+ [["H3PO4","Ca(OH)2"],["Ca3(PO4)2","H2O"],"Neutralisation","Calcium phosphate, as hydroxyapatite, is the mineral in your bones and tooth enamel."],
+ [["FeCl3","NaOH"],["Fe(OH)3","NaCl"],"Double displacement","A rusty-brown iron(III) hydroxide precipitate identifies Fe³⁺ ions."],
+ [["C8H18","O2"],["CO2","H2O"],"Combustion","Iso-octane is the reference fuel for petrol's 'octane rating', which measures resistance to engine knock."],
+ [["K2Cr2O7","HCl"],["KCl","CrCl3","H2O","Cl2"],"Redox","Orange dichromate turns green as chromium is reduced from +6 to +3."],
+ [["NH4NO3"],["N2O","H2O"],"Decomposition","Gentle heating gives nitrous oxide, 'laughing gas', which is still used as an anaesthetic in dentistry and childbirth."],
+ [["C6H5OH","O2"],["CO2","H2O"],"Combustion","Phenol ('carbolic acid') was the antiseptic Joseph Lister brought into surgery in 1867."],
+ [["BaCl2","Na3PO4"],["Ba3(PO4)2","NaCl"],"Double displacement","Ions swap partners and insoluble white barium phosphate drops out of solution."],
+ [["C10H22","O2"],["CO2","H2O"],"Combustion","Decane is one of the hydrocarbons in kerosene and jet fuel. Tip: balance C, then H, then O last."],
+ [["Fe2(SO4)3","KOH"],["Fe(OH)3","K2SO4"],"Double displacement","Treat SO₄ and OH as single units: each Fe³⁺ needs three OH⁻."],
+ [["C6H14","O2"],["CO2","H2O"],"Combustion","Hexane is the solvent used to extract edible oil from soybeans and other oilseeds."],
+ [["H2C2O4","KMnO4","H2SO4"],["K2SO4","MnSO4","CO2","H2O"],"Redox · Titration","The classic permanganate titration. Purple MnO₄⁻ loses its colour until the oxalic acid runs out, so KMnO₄ is its own indicator."],
+ [["Zn(NO3)2","NaOH"],["Zn(OH)2","NaNO3"],"Double displacement","Zinc hydroxide is amphoteric: add more NaOH and the white precipitate dissolves again."],
+ [["C9H20","O2"],["CO2","H2O"],"Combustion","Nonane is a component of kerosene and diesel fuel."],
+ [["Li","O2"],["Li2O"],"Synthesis · Redox","Lithium burns with a crimson flame. The same metal stores the charge in rechargeable phone batteries."],
+ [["Ca","O2"],["CaO"],"Synthesis · Redox","Calcium oxide is quicklime, the base of cement and mortar."],
+ [["H2","Cl2"],["HCl"],"Synthesis","A hydrogen–chlorine mixture explodes in sunlight. HCl gas dissolved in water is hydrochloric acid."],
+ [["P4","O2"],["P4O10"],"Combustion","White phosphorus can catch fire on its own in air, so it is stored under water."],
+ [["S8","O2"],["SO2"],"Combustion","Solid sulfur is made of crown-shaped S₈ rings. Burning it gives the choking smell of SO₂."],
+ [["SO2","O2"],["SO3"],"Synthesis · Catalytic","The key step of the Contact process for sulfuric acid, run over a vanadium(V) oxide catalyst at about 450 °C."],
+ [["NO","O2"],["NO2"],"Synthesis","Colourless NO turns into brown NO₂ in air: the brown haze of city smog."],
+ [["NO2","H2O"],["HNO3","NO"],"Redox","The last step of the Ostwald process: NO₂ absorbed in water gives nitric acid."],
+ [["H2O2"],["H2O","O2"],"Decomposition","The enzyme catalase makes hydrogen peroxide foam on a cut. MnO₂ does the same job in the lab."],
+ [["HgO"],["Hg","O2"],"Decomposition","Joseph Priestley isolated oxygen in 1774 by heating mercury(II) oxide."],
+ [["NaHCO3"],["Na2CO3","H2O","CO2"],"Decomposition","Baking soda gives off CO₂ when heated. That gas is what makes cakes rise."],
+ [["CaCO3","HCl"],["CaCl2","H2O","CO2"],"Acid–carbonate","This is why acid rain eats away marble statues and limestone buildings."],
+ [["Mg","HCl"],["MgCl2","H2"],"Single displacement","Magnesium ribbon fizzes fast in dilute acid and the test tube gets warm: the reaction is exothermic."],
+ [["Cu","AgNO3"],["Cu(NO3)2","Ag"],"Single displacement","Copper wire in silver nitrate grows silver crystals while the solution turns blue."],
+ [["Al","CuCl2"],["AlCl3","Cu"],"Single displacement","Aluminium is higher in the reactivity series than copper, so it pushes copper out of solution."],
+ [["Cl2","KBr"],["KCl","Br2"],"Halogen displacement","A more reactive halogen displaces a less reactive one. The solution turns orange as bromine is freed."],
+ [["K","H2O"],["KOH","H2"],"Single displacement","Potassium reacts so fast that the hydrogen catches fire with a lilac flame."],
+ [["Ca","H2O"],["Ca(OH)2","H2"],"Single displacement","Calcium sinks and fizzes steadily, much more gently than sodium."],
+ [["Mg","N2"],["Mg3N2"],"Synthesis","Magnesium burning in air forms some magnesium nitride as well as the oxide."],
+ [["Al","Fe2O3"],["Al2O3","Fe"],"Redox · Thermite","The thermite reaction reaches about 2,500 °C. Molten iron from it is used to weld railway tracks."],
+ [["CuO","NH3"],["Cu","N2","H2O"],"Redox","Ammonia reduces hot black copper(II) oxide to pink copper, showing that NH₃ can act as a reducing agent."],
+ [["NH4Cl","Ca(OH)2"],["CaCl2","NH3","H2O"],"Double displacement","The standard lab preparation of ammonia gas."],
+ [["(NH4)2SO4","NaOH"],["Na2SO4","NH3","H2O"],"Double displacement","The test for ammonium ions: warm with NaOH and the gas turns damp red litmus blue."],
+ [["P4O10","H2O"],["H3PO4"],"Synthesis","Phosphoric acid made this way gives cola drinks their sharp taste."],
+ [["CO2","LiOH"],["Li2CO3","H2O"],"Neutralisation","Lithium hydroxide canisters scrubbed CO₂ from the air on Apollo 13."],
+ [["SiO2","C"],["Si","CO"],"Redox","Silicon for computer chips starts as quartz sand reduced by carbon in an electric arc furnace."],
+ [["SiCl4","H2O"],["SiO2","HCl"],"Hydrolysis","Silicon tetrachloride fumes in moist air. It has been used to make smoke screens."],
+ [["TiCl4","Mg"],["Ti","MgCl2"],"Single displacement","The Kroll process makes titanium metal for aircraft and hip implants."],
+ [["Fe2O3","C"],["Fe","CO2"],"Redox","Smelting iron ore with charcoal began the Iron Age, around 1200 BCE."],
+ [["ZnS","O2"],["ZnO","SO2"],"Redox · Roasting","Roasting zinc blende is the first step in extracting zinc."],
+ [["Cu2O","Cu2S"],["Cu","SO2"],"Redox · Self-reduction","Copper smelting: the sulfide reduces the oxide, so no coke is needed."],
+ [["C2H4","O2"],["CO2","H2O"],"Combustion","Ethene is also a plant hormone. It is what ripens bananas."],
+ [["C2H2","O2"],["CO2","H2O"],"Combustion","An oxyacetylene flame reaches about 3,100 °C, hot enough to cut steel."],
+ [["C2H6","O2"],["CO2","H2O"],"Combustion","Ethane is the second-largest component of natural gas, after methane."],
+ [["CH3OH","O2"],["CO2","H2O"],"Combustion","Methanol burns with an almost invisible flame, a known hazard in motor racing."],
+ [["C12H22O11","O2"],["CO2","H2O"],"Combustion","Sucrose is table sugar, from sugar cane or sugar beet."],
+ [["C6H6","O2"],["CO2","H2O"],"Combustion","Benzene burns with a very sooty flame because of its high carbon content."],
+ [["CH3COOH","Mg"],["Mg(CH3COO)2","H2"],"Single displacement","Acetic acid in vinegar is a weak acid, so magnesium fizzes more slowly than in HCl of the same concentration."],
+ [["C6H12O6"],["C2H5OH","CO2"],"Fermentation","Yeast fermentation: the CO₂ raises bread and the ethanol is the alcohol in beer."],
+ [["C3H5(C17H35COO)3","NaOH"],["C3H5(OH)3","C17H35COONa"],"Saponification","Boiling fat with lye gives soap (sodium stearate) and glycerol."],
+ [["Fe","H2O"],["Fe3O4","H2"],"Redox","Steam over red-hot iron was an early industrial source of hydrogen."],
+ [["NaCl","H2O"],["NaOH","H2","Cl2"],"Electrolysis","Chlor-alkali electrolysis of brine gives three industrial chemicals at once."],
+ [["Al2O3"],["Al","O2"],"Electrolysis","The Hall–Héroult process (1886). Before it, aluminium was a precious metal."],
+ [["NaN3"],["Na","N2"],"Decomposition","A car airbag fills with nitrogen in a few hundredths of a second as sodium azide decomposes."],
+ [["KNO3"],["KNO2","O2"],"Decomposition","Saltpetre supplies the oxygen in gunpowder."],
+ [["Cu","HNO3"],["Cu(NO3)2","NO","H2O"],"Redox","Dilute nitric acid gives colourless NO. Concentrated acid gives brown NO₂ instead."],
+ [["Cu","H2SO4"],["CuSO4","SO2","H2O"],"Redox","Copper cannot release H₂ from acids, but hot concentrated sulfuric acid oxidises it."],
+ [["MnO2","HCl"],["MnCl2","Cl2","H2O"],"Redox","Carl Wilhelm Scheele discovered chlorine this way in 1774."],
+ [["Ca3(PO4)2","H2SO4"],["CaSO4","H3PO4"],"Double displacement","Treating phosphate rock with acid is how phosphate fertilisers are made."],
+ [["NaOH","Cl2"],["NaCl","NaClO","H2O"],"Redox · Disproportionation","Household bleach is sodium hypochlorite made this way. Chlorine is both oxidised and reduced."],
+];
+
+/* =========================================================
+   CHEMISTRY ENGINE
+   ========================================================= */
+function parseFormula(f){
+  let i = 0;
+  const num = () => { const m = /^\d+/.exec(f.slice(i)); if (m){ i += m[0].length; return +m[0]; } return 1; };
+  const group = () => {
+    const c = {};
+    while (i < f.length){
+      if (f[i] === "("){ i++; const inner = group(); i++; const n = num(); for (const k in inner) c[k] = (c[k]||0) + inner[k]*n; }
+      else if (f[i] === ")") break;
+      else { const m = /^[A-Z][a-z]?/.exec(f.slice(i)); if (!m || !(m[0] in MASS)) throw new Error("Bad formula " + f); i += m[0].length; c[m[0]] = (c[m[0]]||0) + num(); }
+    }
+    return c;
+  };
+  return group();
+}
+const gcd = (a,b) => { a=Math.abs(a); b=Math.abs(b); while(b){ [a,b]=[b,a%b]; } return a; };
+const lcm = (a,b) => a/gcd(a,b)*b;
+const molarMass = atoms => Object.entries(atoms).reduce((s,[e,n]) => s + MASS[e]*n, 0);
+const fmtHTML = f => f.replace(/(\d+)/g, "<sub>$1</sub>");
+const fmtUni  = f => f.replace(/\d/g, d => "₀₁₂₃₄₅₆₇₈₉"[d]);
+
+/* Exact integer null-space solver (fraction-free Gaussian elimination). */
+function solve(species, elements){
+  const n = species.length;
+  const A = elements.map(e => species.map(s => (s.atoms[e]||0) * s.sign));
+  const piv = []; let row = 0;
+  for (let col = 0; col < n && row < A.length; col++){
+    let r = row; while (r < A.length && A[r][col] === 0) r++;
+    if (r === A.length) continue;
+    [A[row], A[r]] = [A[r], A[row]];
+    for (let k = 0; k < A.length; k++){
+      if (k === row || A[k][col] === 0) continue;
+      const a = A[k][col], p = A[row][col];
+      A[k] = A[k].map((v,j) => v*p - A[row][j]*a);
+      const g = A[k].reduce((g,v) => gcd(g,v), 0) || 1; A[k] = A[k].map(v => v/g);
+    }
+    piv.push(col); row++;
+  }
+  const free = [...Array(n).keys()].filter(c => !piv.includes(c));
+  if (free.length !== 1) throw new Error("Equation does not have a unique ratio");
+  const f = free[0];
+  const L = piv.reduce((L,c,r) => lcm(L, Math.abs(A[r][c])), 1);
+  const x = Array(n).fill(0); x[f] = L;
+  piv.forEach((c,r) => { x[c] = -A[r][f] * L / A[r][c]; });
+  const g = x.reduce((g,v) => gcd(g,v), 0); const sgn = Math.sign(x[f]) || 1;
+  const out = x.map(v => v/g*sgn);
+  if (out.some(v => v <= 0)) throw new Error("Non-positive coefficient");
+  if (out.every(v => v === 1)) throw new Error("Already balanced at 1s: " + species.map(s => s.f).join(" "));
+  return out;
+}
+
+const LEVELS = RAW.map(([r,p,type,fact]) => {
+  const mk = (f,sign) => { const atoms = parseFormula(f); return { f, atoms, sign, mass: molarMass(atoms) }; };
+  const species = [...r.map(f => mk(f,1)), ...p.map(f => mk(f,-1))];
+  const elements = [];
+  species.forEach(s => Object.keys(s.atoms).forEach(e => { if (!elements.includes(e)) elements.push(e); }));
+  const solution = solve(species, elements);
+  return { id: r.join("+") + "=" + p.join("+"), r: r.length, species, elements, solution, type, fact,
+           score: species.length*10 + Math.max(...solution) };
+}).sort((a,b) => a.score - b.score);
+
+const TIERS = ["Novice","Apprentice","Chemist","Master"];
+const tierOf = i => Math.min(3, Math.floor(i / (LEVELS.length/4)));
+
+/* =========================================================
+   SYNTH AUDIO — WebAudio, no files
+   ========================================================= */
+const Audio8 = (() => {
+  let ctx = null, master = null, enabled = true;
+  function ac(){
+    if (!enabled) return null;
+    if (!ctx){
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+      ctx = new C();
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+      master = ctx.createGain(); master.gain.value = .55; master.connect(comp); comp.connect(ctx.destination);
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  function tone({ f, f2, t = 0, dur = .12, type = "square", vol = .15, attack = .004, detune = 0 }){
+    const c = ac(); if (!c) return;
+    const t0 = c.currentTime + t;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0); o.detune.value = detune;
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + .03);
+  }
+  function noise({ t = 0, dur = .3, vol = .08, freq = 6000 }){
+    const c = ac(); if (!c) return;
+    const t0 = c.currentTime + t;
+    const buf = c.createBuffer(1, Math.ceil(c.sampleRate*dur), c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+    const s = c.createBufferSource(); s.buffer = buf;
+    const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.setValueAtTime(freq*.3, t0); bp.frequency.exponentialRampToValueAtTime(freq, t0+dur); bp.Q.value = 1.2;
+    const g = c.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    s.connect(bp); bp.connect(g); g.connect(master); s.start(t0);
+  }
+  const N = { C4:261.63, E4:329.63, G4:392, A4:440, C5:523.25, D5:587.33, E5:659.25, G5:783.99, A5:880, B5:987.77, C6:1046.5, E6:1318.5, G6:1568, C3:130.81, G3:196 };
+  return {
+    set on(v){ enabled = v; }, get on(){ return enabled; },
+    unlock(){ ac(); },
+    up(){ tone({ f:520, f2:820, dur:.07, vol:.09 }); },
+    down(){ tone({ f:460, f2:300, dur:.07, vol:.09 }); },
+    click(){ tone({ f:1200, dur:.03, vol:.05, type:"square" }); },
+    ping(step){ const f = N.C5 * Math.pow(2, [0,4,7,12,16,19,24][step % 7]/12);
+      tone({ f, dur:.18, type:"triangle", vol:.16 }); tone({ f:f*2, t:.05, dur:.12, type:"sine", vol:.05 }); },
+    almost(){ tone({ f:N.G4, dur:.12, type:"sawtooth", vol:.07 }); tone({ f:N.E4, t:.14, dur:.22, type:"sawtooth", vol:.07 }); },
+    hint(){ tone({ f:600, f2:1400, dur:.22, type:"sine", vol:.12 }); tone({ f:1400, f2:2100, t:.16, dur:.18, type:"triangle", vol:.07 }); noise({ t:.05, dur:.25, vol:.03, freq:9000 }); },
+    invalid(){ tone({ f:140, dur:.12, type:"square", vol:.07 }); },
+    win(){
+      [N.C5,N.E5,N.G5,N.C6].forEach((f,i) => { tone({ f, t:i*.075, dur:.13, vol:.12 }); tone({ f, t:i*.075, dur:.13, vol:.05, detune:12, type:"sawtooth" }); });
+      tone({ f:N.E6, t:.32, dur:.5, vol:.1 }); tone({ f:N.G6, t:.32, dur:.55, vol:.06, type:"triangle" });
+      tone({ f:N.C3, dur:.3, type:"triangle", vol:.22 }); tone({ f:N.G3, t:.3, dur:.4, type:"triangle", vol:.2 });
+      noise({ t:.3, dur:.45, vol:.05, freq:10000 });
+    },
+    fanfare(){
+      const seq = [[N.G4,0],[N.C5,.12],[N.E5,.24],[N.G5,.36],[N.E5,.54],[N.G5,.66],[N.C6,.84]];
+      seq.forEach(([f,t],i) => tone({ f, t, dur: i === seq.length-1 ? .9 : .16, vol:.12 }));
+      [N.C3,N.G3,N.C4].forEach((f,i) => tone({ f, t:i*.36, dur:.5, type:"triangle", vol:.2 }));
+      noise({ t:.84, dur:.9, vol:.06, freq:11000 });
+    }
+  };
+})();
+
+/* =========================================================
+   CONFETTI — custom canvas particle system
+   ========================================================= */
+const FX = (() => {
+  const cv = document.getElementById("fx"), cx = cv.getContext("2d");
+  let W, H, dpr, parts = [];
+  const COLORS = ["#2d5b88","#a4452c","#2e7a4c","#a6720f","#1d1c1a","#FF0D0D","#3050F8"];
+  function resize(){ dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr; cx.setTransform(dpr,0,0,dpr,0,0); }
+  addEventListener("resize", resize); resize();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function burst(x, y, count = 90, spread = Math.PI*0.9, power = 11, dir = -Math.PI/2){
+    if (reduced) count = Math.round(count/4);
+    for (let i = 0; i < count; i++){
+      const a = dir + (Math.random()-.5)*spread, v = power*(.45 + Math.random()*.75);
+      parts.push({ x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, r: Math.random()*Math.PI, vr:(Math.random()-.5)*.3,
+        w: 6 + Math.random()*6, h: 3 + Math.random()*5, c: COLORS[(Math.random()*COLORS.length)|0],
+        shape: Math.random() < .25 ? 1 : 0, flip: Math.random()*6, life: 1, decay: .004 + Math.random()*.006 });
+    }
+  }
+  function step(){
+    cx.clearRect(0,0,W,H);
+    for (let i = parts.length-1; i >= 0; i--){
+      const p = parts[i];
+      p.vx *= .985; p.vy = p.vy*.985 + .22; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.flip += .15; p.life -= p.decay;
+      if (p.life <= 0 || p.y > H + 40){ parts.splice(i,1); continue; }
+      cx.save(); cx.globalAlpha = Math.min(1, p.life*1.6); cx.translate(p.x,p.y); cx.rotate(p.r); cx.fillStyle = p.c;
+      if (p.shape){ cx.beginPath(); cx.arc(0,0,p.h*.7,0,7); cx.fill(); }
+      else { cx.scale(1, Math.cos(p.flip)); cx.fillRect(-p.w/2,-p.h/2,p.w,p.h); }
+      cx.restore();
+    }
+  }
+  return { burst, step };
+})();
+
+/* =========================================================
+   STATE & PERSISTENCE
+   ========================================================= */
+const STORE_KEY = "chemSeesaw.v2";
+let save = { solved:{}, current:0 };
+try { save = Object.assign(save, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch(e){}
+const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch(e){} };
+
+const S = { idx: Math.min(save.current|0, LEVELS.length-1), coefs: [], locked: [], hints: 0,
+  solved: false, okSet: new Set(), almostWarned: false, angle: 0, vel: 0, target: 0 };
+
+/* =========================================================
+   DOM
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const eqEl = $("eq"), ledgerEl = $("ledger"), statusEl = $("status"), statusText = $("statusText");
+const panL = $("panL"), panR = $("panR"), beam = $("beam"), needle = $("needle"), scene = $("scene");
+const ICON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>';
+const ICON_DN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>';
+
+/* gauge ticks */
+(() => { let h = ""; for (let a = -40; a <= 40; a += 10){ const r = a*Math.PI/180, x1 = 400+Math.sin(r)*56, y1 = 120-Math.cos(r)*56, x2 = 400+Math.sin(r)*48, y2 = 120-Math.cos(r)*48;
+  h += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${a?"#b5ad99":"#1d1c1a"}" stroke-width="2"/>`; } $("ticks").innerHTML = h; })();
+
+function loadLevel(i){
+  S.idx = (i + LEVELS.length) % LEVELS.length;
+  save.current = S.idx; persist();
+  const L = LEVELS[S.idx];
+  S.coefs = L.species.map(() => 1); S.locked = L.species.map(() => false);
+  S.hints = 0; S.solved = false; S.almostWarned = false; S.okSet = new Set();
+
+  $("lvlChip").textContent = `Level ${S.idx+1} / ${LEVELS.length}`;
+  const t = tierOf(S.idx); const tc = $("tierChip"); tc.textContent = TIERS[t]; tc.className = "chip tier-" + t;
+  $("typeChip").textContent = L.type;
+  $("fact").classList.remove("show"); document.querySelector(".card").classList.remove("solved");
+  $("nextBtn").classList.remove("ready");
+
+  /* equation */
+  eqEl.innerHTML = "";
+  L.species.forEach((s, k) => {
+    if (k > 0) { const op = document.createElement("span"); op.className = k === L.r ? "arrow" : "op"; op.textContent = k === L.r ? "→" : "+"; eqEl.appendChild(op); }
+    const term = document.createElement("div"); term.className = "term"; term.dataset.k = k;
+    term.innerHTML = `<div class="stepper"><button class="inc" aria-label="Increase coefficient of ${fmtUni(s.f)}">${ICON_UP}</button>
+      <input class="coef" inputmode="numeric" maxlength="2" value="1" aria-label="Coefficient of ${fmtUni(s.f)}">
+      <button class="dec" aria-label="Decrease coefficient of ${fmtUni(s.f)}">${ICON_DN}</button></div>
+      <div class="formula" title="Molar mass ${s.mass.toFixed(2)} g/mol">${fmtHTML(s.f)}</div>`;
+    eqEl.appendChild(term);
+  });
+
+  /* ledger */
+  ledgerEl.innerHTML = `<div class="lhead"><span>Element</span><span>Reactants</span><span></span><span>Products</span><span></span></div>` +
+    L.elements.map(e => `<div class="lrow" data-e="${e}"><div class="el"><i style="background:${CPK[e]}"></i>${e}</div>
+      <div class="bar l"><i></i></div><div class="counts"><span class="c1">0</span><span class="eqs">:</span><span class="c2">0</span></div>
+      <div class="bar r"><i></i></div><div class="mark">✕</div></div>`).join("");
+
+  renderStars($("lvlStars"), save.solved[L.id] || 0);
+  update(true);
+}
+
+function setCoef(k, v, src){
+  const L = LEVELS[S.idx];
+  if (S.locked[k]) return;
+  v = Math.max(1, Math.min(99, v|0));
+  if (v === S.coefs[k] && src !== "type") return;
+  S.coefs[k] = v;
+  const inp = eqEl.querySelector(`.term[data-k="${k}"] .coef`);
+  if (src !== "type") { inp.value = v; inp.classList.remove("bump"); void inp.offsetWidth; inp.classList.add("bump"); }
+  update();
+}
+
+eqEl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  Audio8.unlock();
+  const k = +b.closest(".term").dataset.k;
+  if (b.classList.contains("inc")) { if (S.coefs[k] >= 99) return Audio8.invalid(); Audio8.up(); setCoef(k, S.coefs[k]+1); }
+  else { if (S.coefs[k] <= 1) return Audio8.invalid(); Audio8.down(); setCoef(k, S.coefs[k]-1); }
+});
+eqEl.addEventListener("input", e => {
+  if (!e.target.classList.contains("coef")) return;
+  const k = +e.target.closest(".term").dataset.k;
+  const raw = e.target.value.replace(/\D/g, "").slice(0,2); e.target.value = raw;
+  const v = parseInt(raw, 10);
+  if (!raw || v < 1) { e.target.classList.add("bad"); S.coefs[k] = 0; update(); return; }
+  e.target.classList.remove("bad"); Audio8.click(); S.coefs[k] = v; setCoef(k, v, "type");
+});
+eqEl.addEventListener("focusout", e => {
+  if (!e.target.classList.contains("coef")) return;
+  const k = +e.target.closest(".term").dataset.k;
+  if (S.coefs[k] < 1) { S.coefs[k] = 0; e.target.classList.remove("bad"); setCoef(k, 1); }
+});
+eqEl.addEventListener("keydown", e => {
+  if (!e.target.classList.contains("coef")) return;
+  const k = +e.target.closest(".term").dataset.k;
+  if (e.key === "ArrowUp"){ e.preventDefault(); Audio8.up(); setCoef(k, S.coefs[k]+1); }
+  if (e.key === "ArrowDown"){ e.preventDefault(); if (S.coefs[k] > 1){ Audio8.down(); setCoef(k, S.coefs[k]-1); } }
+  if (e.key === "Enter"){ e.preventDefault(); e.target.blur(); if (S.solved) loadLevel(S.idx+1); }
+});
+
+/* ---------- core evaluation ---------- */
+function update(initial){
+  const L = LEVELS[S.idx];
+  const left = {}, right = {}; let mL = 0, mR = 0;
+  L.species.forEach((s,k) => {
+    const c = S.coefs[k], side = s.sign > 0 ? left : right;
+    for (const e in s.atoms) side[e] = (side[e]||0) + s.atoms[e]*c;
+    if (s.sign > 0) mL += s.mass*c; else mR += s.mass*c;
+  });
+
+  /* ledger */
+  const maxCount = Math.max(1, ...L.elements.map(e => Math.max(left[e]||0, right[e]||0)));
+  const ok = new Set();
+  L.elements.forEach(e => {
+    const a = left[e]||0, b = right[e]||0, row = ledgerEl.querySelector(`[data-e="${e}"]`);
+    const good = a === b && a > 0; if (good) ok.add(e);
+    row.classList.toggle("ok", good);
+    row.querySelector(".bar.l i").style.width = (a/maxCount*100) + "%";
+    row.querySelector(".bar.r i").style.width = (b/maxCount*100) + "%";
+    row.querySelector(".c1").textContent = a; row.querySelector(".c2").textContent = b;
+    row.querySelector(".mark").textContent = good ? "✓" : "✕";
+  });
+
+  const valid = S.coefs.every(c => c >= 1);
+  const balanced = valid && ok.size === L.elements.length;
+  const g = S.coefs.reduce((g,c) => gcd(g,c), 0);
+  const simplest = balanced && g === 1;
+
+  /* element-balanced pings */
+  if (!initial && !simplest){
+    const newly = [...ok].filter(e => !S.okSet.has(e));
+    if (newly.length) Audio8.ping(ok.size - 1);
+  }
+  S.okSet = ok;
+
+  /* seesaw target: heavier side goes down */
+  const rel = (mR - mL) / Math.max(mL, mR, 1e-9);
+  S.target = balanced ? 0 : 13 * Math.tanh(rel * 3.2);
+
+  /* pans */
+  drawPan(panL, L, 1, mL); drawPan(panR, L, -1, mR);
+
+  /* status */
+  const off = L.elements.filter(e => !ok.has(e));
+  if (simplest){
+    setStatus("balanced", `Balanced`, `${mL.toFixed(2)} g = ${mR.toFixed(2)} g`);
+    if (!S.solved) win(initial);
+  } else if (balanced){
+    setStatus("close", `Balanced, not lowest ratio`, `÷ ${g}`);
+    if (!S.almostWarned && !initial){ Audio8.almost(); S.almostWarned = true; }
+  } else {
+    S.almostWarned = false;
+    const list = off.length <= 3 ? off.join(", ") : off.slice(0,3).join(", ") + ` +${off.length-3}`;
+    setStatus("unbalanced", valid ? `Unbalanced: ${list}` : `Whole numbers ≥ 1 only`,
+      valid ? `Δm = ${(mR-mL >= 0 ? "+" : "−") + Math.abs(mR-mL).toFixed(2)} g` : "");
+  }
+}
+
+function setStatus(cls, text, sub){
+  statusEl.className = "status " + cls;
+  statusText.innerHTML = text + (sub ? ` <small>${sub}</small>` : "");
+}
+
+/* stack atoms inside the pan's string triangle */
+function drawPan(pan, L, sign, mass){
+  const atoms = [];
+  L.species.forEach((s,k) => { if (s.sign !== sign) return;
+    for (let c = 0; c < S.coefs[k]; c++) for (const e in s.atoms) for (let n = 0; n < s.atoms[e]; n++) atoms.push(e); });
+  const step = atoms.length > 110 ? 6 : atoms.length > 60 ? 7.4 : 9.4, R = step*.47; let html = "", idx = 0;
+  for (let row = 0; row < 14 && idx < atoms.length; row++){
+    const y = 89 - row*step, hw = 78*(y/96) - 7, cap = Math.max(1, Math.floor(2*hw/step) + 1);
+    const cnt = Math.min(cap, atoms.length - idx), x0 = -((cnt-1)*step)/2;
+    for (let j = 0; j < cnt; j++, idx++){
+      const e = atoms[idx], x = x0 + j*step;
+      html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${R}" fill="${CPK[e]}" stroke="#1d1c1a" stroke-opacity=".45" stroke-width="1"/>`;
+    }
+  }
+  if (idx < atoms.length) html += `<text x="0" y="184" text-anchor="middle" font-size="11" fill="#6d685e" font-family="ui-monospace,monospace">+${atoms.length-idx} atoms not shown</text>`;
+  pan.querySelector(".atoms").innerHTML = html;
+  pan.querySelector(".panmass").textContent = mass.toFixed(2) + " g";
+}
+
+function renderStars(el, n){ el.innerHTML = [0,1,2].map(i => `<span class="${i < n ? "on" : ""}">★</span>`).join(""); }
+
+function win(initial){
+  S.solved = true;
+  const L = LEVELS[S.idx];
+  const stars = Math.max(1, 3 - S.hints);
+  const firstAll = Object.keys(save.solved).length === LEVELS.length - 1 && !save.solved[L.id];
+  save.solved[L.id] = Math.max(save.solved[L.id] || 0, stars); persist();
+  renderStars($("lvlStars"), save.solved[L.id]); refreshHUD();
+
+  $("factText").textContent = L.fact;
+  $("fact").classList.add("show"); document.querySelector(".card").classList.add("solved");
+  $("nextBtn").classList.add("ready");
+  if (initial) return;
+
+  Audio8.win(); S.vel += 2.2; // a little celebratory wobble
+  const toScreen = (x,y) => { const pt = scene.createSVGPoint(); pt.x = x; pt.y = y; return pt.matrixTransform(scene.getScreenCTM()); };
+  const lp = panPos(-1), rp = panPos(1), a = toScreen(lp.x, lp.y+100), b = toScreen(rp.x, rp.y+100);
+  FX.burst(a.x, a.y, 70, 1.4, 12, -Math.PI/2 - .3);
+  FX.burst(b.x, b.y, 70, 1.4, 12, -Math.PI/2 + .3);
+  setTimeout(() => FX.burst(innerWidth/2, innerHeight*.35, 120, Math.PI*2, 9), 180);
+  if (firstAll){
+    setTimeout(() => { Audio8.fanfare(); toast(`All ${LEVELS.length} reactions balanced.`);
+      for (let i = 0; i < 6; i++) setTimeout(() => FX.burst(Math.random()*innerWidth, innerHeight*.3, 90, Math.PI*2, 10), i*220); }, 700);
+  }
+}
+
+function hint(){
+  if (S.solved) return;
+  const L = LEVELS[S.idx];
+  const cand = L.species.map((_,k) => k).filter(k => !S.locked[k] && S.coefs[k] !== L.solution[k]);
+  const pick = cand.length ? cand : L.species.map((_,k) => k).filter(k => !S.locked[k]);
+  if (!pick.length) return;
+  // reveal the largest wrong coefficient: the most informative hint
+  const k = pick.sort((a,b) => L.solution[b] - L.solution[a])[0];
+  Audio8.hint(); S.hints++;
+  S.coefs[k] = L.solution[k]; S.locked[k] = true;
+  const term = eqEl.querySelector(`.term[data-k="${k}"]`); term.classList.add("locked");
+  const inp = term.querySelector(".coef"); inp.value = L.solution[k]; inp.disabled = true;
+  term.querySelectorAll("button").forEach(b => b.disabled = true);
+  inp.classList.remove("bump"); void inp.offsetWidth; inp.classList.add("bump");
+  toast(`${L.solution[k]} ${fmtUni(L.species[k].f)}  (−1 ★)`);
+  update();
+}
+
+function refreshHUD(){
+  const n = Object.keys(save.solved).filter(id => LEVELS.some(l => l.id === id)).length;
+  const stars = LEVELS.reduce((s,l) => s + (save.solved[l.id] || 0), 0);
+  $("solvedCount").textContent = `${n}/${LEVELS.length}`;
+  $("starCount").textContent = `${stars}/${LEVELS.length*3}`;
+  $("progressBar").style.width = (n/LEVELS.length*100) + "%";
+}
+
+let toastT;
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); }
+
+/* ---------- level picker ---------- */
+function openLevels(){
+  const grid = $("levelGrid"); let html = "";
+  const per = LEVELS.length/4;
+  html += `<div class="tierkey">${TIERS.map((n,t) => `<span class="t${t}">${t*per+1}–${(t+1)*per} ${n}</span>`).join("")}</div>`;
+  [0].forEach(() => {
+    html += `<div class="grid">`;
+    LEVELS.forEach((l,i) => { const t = tierOf(i);
+      const st = save.solved[l.id] || 0;
+      html += `<button class="lv t${t} ${st ? "done" : ""} ${i === S.idx ? "cur" : ""}" data-i="${i}" title="${l.species.slice(0,l.r).map(s=>fmtUni(s.f)).join(" + ")} → ${l.species.slice(l.r).map(s=>fmtUni(s.f)).join(" + ")}">
+        <b>${i+1}</b><span class="stars">${[0,1,2].map(j => `<span class="${j < st ? "on" : ""}">★</span>`).join("")}</span></button>`; });
+    html += `</div>`;
+  });
+  grid.innerHTML = html; $("levels").showModal();
+}
+$("levelGrid").addEventListener("click", e => { const b = e.target.closest(".lv"); if (!b) return; Audio8.click(); $("levels").close(); loadLevel(+b.dataset.i); });
+$("levelsBtn").onclick = () => { Audio8.unlock(); Audio8.click(); openLevels(); };
+$("closeLevels").onclick = () => $("levels").close();
+$("levels").addEventListener("click", e => { if (e.target === $("levels")) $("levels").close(); });
+
+/* ---------- controls ---------- */
+$("nextBtn").onclick = () => { Audio8.unlock(); Audio8.click(); loadLevel(S.idx+1); };
+$("prevBtn").onclick = () => { Audio8.unlock(); Audio8.click(); loadLevel(S.idx-1); };
+$("resetBtn").onclick = () => { Audio8.unlock(); Audio8.down(); const h = S.hints, lk = S.locked.slice(), cf = S.coefs.slice(), was = S.solved;
+  loadLevel(S.idx); // keep revealed hints so reset can't farm stars
+  if (h){ S.hints = h; lk.forEach((l,k) => { if (l){ S.locked[k] = true; S.coefs[k] = cf[k]; const t = eqEl.querySelector(`.term[data-k="${k}"]`); t.classList.add("locked");
+    const inp = t.querySelector(".coef"); inp.value = cf[k]; inp.disabled = true; t.querySelectorAll("button").forEach(b => b.disabled = true); } }); update(true); } };
+$("hintBtn").onclick = () => { Audio8.unlock(); hint(); };
+function setSound(on){ Audio8.on = on; $("soundBtn").setAttribute("aria-pressed", on); $("soundLbl").textContent = on ? "Sound" : "Muted";
+  $("soundIco").innerHTML = on ? '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>' : '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>';
+  save.sound = on; persist(); }
+$("soundBtn").onclick = () => { setSound(!Audio8.on); if (Audio8.on) Audio8.up(); };
+setSound(save.sound !== false);
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || $("levels").open || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "enter" && S.solved){ Audio8.unlock(); loadLevel(S.idx+1); }
+  else if (k === "h"){ Audio8.unlock(); hint(); }
+  else if (k === "r"){ $("resetBtn").click(); }
+  else if (k === "m"){ $("soundBtn").click(); }
+  else if (k === "arrowright" && e.shiftKey){ loadLevel(S.idx+1); }
+  else if (k === "arrowleft" && e.shiftKey){ loadLevel(S.idx-1); }
+});
+
+/* =========================================================
+   ANIMATION LOOP — spring-damped beam + confetti
+   ========================================================= */
+function panPos(side){ // side -1 = left, +1 = right
+  const a = S.angle*Math.PI/180;
+  return { x: 400 + side*280*Math.cos(a), y: 120 + side*280*Math.sin(a) };
+}
+function frame(){
+  const k = 0.045, damp = 0.86;
+  S.vel = (S.vel + (S.target - S.angle)*k) * damp;
+  S.angle += S.vel;
+  beam.setAttribute("transform", `rotate(${S.angle.toFixed(3)} 400 120)`);
+  const l = panPos(-1), r = panPos(1);
+  panL.setAttribute("transform", `translate(${l.x.toFixed(2)} ${l.y.toFixed(2)})`);
+  panR.setAttribute("transform", `translate(${r.x.toFixed(2)} ${r.y.toFixed(2)})`);
+  needle.setAttribute("transform", `rotate(${(S.angle*2.6).toFixed(2)} 400 120)`);
+  needle.setAttribute("stroke", Math.abs(S.target) < .01 ? "#2e7a4c" : "#1d1c1a");
+  FX.step();
+  requestAnimationFrame(frame);
+}
+
+refreshHUD();
+loadLevel(S.idx);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
